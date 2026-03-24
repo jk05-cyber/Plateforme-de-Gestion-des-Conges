@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build --webpack",
+    "build": "npm run copy-wasm && next build",
     "start": "next start",
     "lint": "eslint .",
-    "init-db": "node scripts/seed-db.js"
+    "init-db": "node scripts/seed-db.js",
+    "copy-wasm": "node -e \"const fs=require('fs'),path=require('path');const src=path.join('node_modules','sql.js','dist','sql-wasm.wasm');const dst=path.join('public','sql-wasm.wasm');if(fs.existsSync(src)){fs.copyFileSync(src,dst);console.log('Copied sql-wasm.wasm to public/')}else{console.error('sql-wasm.wasm not found in node_modules')}\""
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -41,7 +42,6 @@
     "@vercel/analytics": "1.6.1",
     "autoprefixer": "^10.4.20",
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^12.8.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "1.1.1",
@@ -69,7 +69,6 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.0",
     "@types/bcryptjs": "^2.4.6",
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",

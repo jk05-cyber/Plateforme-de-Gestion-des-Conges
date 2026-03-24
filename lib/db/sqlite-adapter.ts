@@ -13,7 +13,7 @@ import { eq, desc, and, sql, like } from 'drizzle-orm';
 // Initialize database and create tables
 export async function initializeDatabase(): Promise<void> {
   const { runMigration } = await import('./migrate');
-  runMigration();
+  await runMigration();
 }
 
 // User functions

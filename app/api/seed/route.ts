@@ -4,6 +4,7 @@ import { getDrizzleDb } from '@/lib/db/index';
 import { saveDatabase as persistDatabase } from '@/lib/db/index';
 import { ensureDatabaseSeeded } from '@/lib/db/bootstrap';
 import { users, offers, requests, leaveBalances, activityLogs, systemSettings, type User } from '@/lib/db/schema';
+import { eq, and } from 'drizzle-orm';
 
 export async function POST() {
   try {
@@ -12,13 +13,36 @@ export async function POST() {
     const initResult = await ensureDatabaseSeeded();
     const db = await getDrizzleDb();
     const currentYear = new Date().getFullYear();
+    const now = new Date().toISOString();
     const passwordEmployee = bcrypt.hashSync('Employee123!', 10);
     
-    // Get existing users to use as reference
     const existingUsers = await db.select().from(users);
     let hrAdmin = existingUsers.find((u: User) => u.role === 'hr_admin');
     const owner = existingUsers.find((u: User) => u.role === 'owner');
     
+    // Ensure the 3 base accounts have leave balances (may be missing after a reset)
+    for (const baseUser of existingUsers) {
+      const existingBalance = await db.select().from(leaveBalances)
+        .where(and(eq(leaveBalances.user_id, baseUser.id), eq(leaveBalances.year, currentYear)))
+        .limit(1);
+      if (existingBalance.length === 0) {
+        await db.insert(leaveBalances).values({
+          user_id: baseUser.id,
+          annual_leave: 30,
+          used_leave: 0,
+          remaining_leave: 30,
+          year: currentYear,
+          days_worked: 0,
+          calculated_leave: 0,
+          manual_adjustment: 0,
+          adjustment_reason: null,
+          updated_at: now,
+          created_at: now,
+        });
+        console.log(`[Seed] Created missing leave balance for user ${baseUser.email}`);
+      }
+    }
+
     // Create more HR admins (skip if email already exists)
     const hrAdmins = [
       { email: 'rh.director@example.com', full_name: 'Claire Director', department: 'RH' },
@@ -40,7 +64,8 @@ export async function POST() {
           status: 'active' as const,
           deactivated_at: null,
           deactivated_by: null,
-          created_at: new Date().toISOString(),
+          created_at: now,
+          updated_at: null,
         });
         hrAdminsAdded++;
       }
@@ -89,25 +114,31 @@ export async function POST() {
         status: 'active' as const,
         deactivated_at: null,
         deactivated_by: null,
-        created_at: new Date().toISOString(),
-      });
-      const newId = Number(result.lastInsertRowid);
+        created_at: now,
+        updated_at: null,
+      }).returning({ id: users.id });
+
+      const newId = result[0]?.id ?? 0;
+      if (newId === 0) {
+        console.warn(`[Seed] Failed to get ID for employee ${emp.email}`);
+        continue;
+      }
       employeeIds.push(newId);
       employeesAdded++;
       
-      // Create leave balance for each new employee
+      const usedLeave = Math.floor(Math.random() * 15);
       await db.insert(leaveBalances).values({
         user_id: newId,
         annual_leave: 30,
-        used_leave: Math.floor(Math.random() * 15),
-        remaining_leave: 15 + Math.floor(Math.random() * 15),
+        used_leave: usedLeave,
+        remaining_leave: 30 - usedLeave,
         year: currentYear,
         days_worked: Math.floor(Math.random() * 200),
         calculated_leave: Math.floor(Math.random() * 15),
         manual_adjustment: 0,
         adjustment_reason: null,
-        updated_at: new Date().toISOString(),
-        created_at: new Date().toISOString(),
+        updated_at: now,
+        created_at: now,
       });
     }
 
@@ -115,7 +146,6 @@ export async function POST() {
     const existingOffers = await db.select().from(offers);
     const existingOfferTitles = new Set(existingOffers.map((o: any) => o.title));
     
-    // Create more offers (skip if title already exists)
     const newOffers = [
       {
         title: 'Circuit dans le Sud du Maroc',
@@ -183,7 +213,7 @@ export async function POST() {
       },
       {
         title: 'Vacances à Agadir',
-        description: ' Soleil et plage',
+        description: 'Soleil et plage',
         destination: 'Agadir, Maroc',
         start_date: `${currentYear}-08-01`,
         end_date: `${currentYear}-08-08`,
@@ -208,21 +238,39 @@ export async function POST() {
         continue;
       }
       const result = await db.insert(offers).values({
-        ...offer,
+        title: offer.title,
+        description: offer.description,
+        destination: offer.destination,
+        start_date: offer.start_date,
+        end_date: offer.end_date,
+        duration: offer.duration,
+        price: offer.price,
+        max_participants: offer.max_participants,
+        current_participants: offer.current_participants,
+        application_deadline: offer.application_deadline,
+        hotel_name: offer.hotel_name,
+        conditions: offer.conditions,
         images: [],
-        created_at: new Date().toISOString(),
-      });
-      offerIds.push(Number(result.lastInsertRowid));
-      offersAdded++;
+        status: offer.status,
+        created_by: offer.created_by,
+        created_at: now,
+        updated_at: null,
+      }).returning({ id: offers.id });
+
+      const newId = result[0]?.id ?? 0;
+      if (newId > 0) {
+        offerIds.push(newId);
+        offersAdded++;
+      }
     }
 
-    // Create requests (mix of offer and leave requests)
+    // Create requests
     const requestStatuses = [
       'En cours / En attente RH',
       'Acceptée',
       'Refusée',
       'En cours / En attente RH',
-    ];
+    ] as const;
 
     const leaveReasons = [
       'Vacances familiales',
@@ -232,50 +280,62 @@ export async function POST() {
       'Formation',
     ];
 
-    // Create requests for employees
     let requestsAdded = 0;
     for (let i = 0; i < employeeIds.length; i++) {
       const empId = employeeIds[i];
+      if (!empId || empId <= 0) continue;
       
       // Offer request
       if (offerIds.length > 0 && Math.random() > 0.3) {
-        const offerIdx = Math.floor(Math.random() * Math.min(offerIds.length, 3)); // Prefer available offers
-        await db.insert(requests).values({
-          user_id: empId,
-          offer_id: offerIds[offerIdx],
-          type: 'offer' as const,
-          start_date: null,
-          end_date: null,
-          selected_start_date: `${currentYear}-0${Math.floor(Math.random() * 6) + 6}-15`,
-          selected_end_date: `${currentYear}-0${Math.floor(Math.random() * 6) + 6}-22`,
-          reason: 'Intéressé par cette offre',
-          status: requestStatuses[Math.floor(Math.random() * requestStatuses.length)] as any,
-          approved_by: hrAdmin.id,
-          approval_date: new Date().toISOString(),
-          approval_reason: null,
-          auto_rejection_reason: null,
-          created_at: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString(),
-        });
-        requestsAdded++;
+        const offerIdx = Math.floor(Math.random() * Math.min(offerIds.length, 3));
+        const offerId = offerIds[offerIdx];
+        if (offerId && offerId > 0) {
+          const status = requestStatuses[Math.floor(Math.random() * requestStatuses.length)];
+          const month = String(Math.floor(Math.random() * 6) + 6).padStart(2, '0');
+          await db.insert(requests).values({
+            user_id: empId,
+            offer_id: offerId,
+            type: 'offer' as const,
+            start_date: null,
+            end_date: null,
+            selected_start_date: `${currentYear}-${month}-15`,
+            selected_end_date: `${currentYear}-${month}-22`,
+            reason: 'Intéressé par cette offre',
+            status: status,
+            approved_by: status !== 'En cours / En attente RH' ? hrAdmin.id : null,
+            approval_date: status !== 'En cours / En attente RH' ? now : null,
+            approval_reason: null,
+            auto_rejection_reason: null,
+            created_at: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString(),
+            updated_at: null,
+          });
+          requestsAdded++;
+        }
       }
       
       // Leave request
       if (Math.random() > 0.4) {
+        const status = requestStatuses[Math.floor(Math.random() * requestStatuses.length)];
+        const startMonth = String(Math.floor(Math.random() * 6) + 1).padStart(2, '0');
+        const startDay = String(Math.floor(Math.random() * 28) + 1).padStart(2, '0');
+        const endMonth = String(Math.floor(Math.random() * 6) + 1).padStart(2, '0');
+        const endDay = String(Math.floor(Math.random() * 28) + 1).padStart(2, '0');
         await db.insert(requests).values({
           user_id: empId,
           offer_id: null,
           type: 'leave' as const,
-          start_date: `${currentYear}-0${Math.floor(Math.random() * 6) + 1}-${Math.floor(Math.random() * 28) + 1}`,
-          end_date: `${currentYear}-0${Math.floor(Math.random() * 6) + 1}-${Math.floor(Math.random() * 28) + 1}`,
+          start_date: `${currentYear}-${startMonth}-${startDay}`,
+          end_date: `${currentYear}-${endMonth}-${endDay}`,
           selected_start_date: null,
           selected_end_date: null,
           reason: leaveReasons[Math.floor(Math.random() * leaveReasons.length)],
-          status: requestStatuses[Math.floor(Math.random() * requestStatuses.length)] as any,
-          approved_by: hrAdmin.id,
-          approval_date: new Date().toISOString(),
+          status: status,
+          approved_by: status !== 'En cours / En attente RH' ? hrAdmin.id : null,
+          approval_date: status !== 'En cours / En attente RH' ? now : null,
           approval_reason: null,
           auto_rejection_reason: null,
           created_at: new Date(Date.now() - Math.random() * 60 * 24 * 60 * 60 * 1000).toISOString(),
+          updated_at: null,
         });
         requestsAdded++;
       }
@@ -291,7 +351,7 @@ export async function POST() {
       { action: 'view_leave_balance', resource_type: 'page', details: 'Consultation du solde de congés' },
     ];
 
-    const allUserIds = [...employeeIds, hrAdmin.id, owner.id];
+    const allUserIds = [...employeeIds.filter(id => id > 0), hrAdmin.id, owner.id];
     
     let activityLogsAdded = 0;
     for (let i = 0; i < 50; i++) {
@@ -311,11 +371,10 @@ export async function POST() {
       activityLogsAdded++;
     }
 
-    // Get existing settings to avoid duplicates
+    // Create system settings (skip if already exists)
     const existingSettings = await db.select().from(systemSettings);
     const existingSettingsKeys = new Set(existingSettings.map((s: any) => s.key));
     
-    // Create system settings (skip if already exists)
     const settings = [
       { key: 'company_name', value: 'Fenie Brossette', description: 'Nom de l\'entreprise' },
       { key: 'leave_annual_default', value: '30', description: 'Nombre de jours de congés par défaut' },
@@ -331,9 +390,9 @@ export async function POST() {
           key: setting.key,
           value: setting.value,
           description: setting.description,
-          updated_at: new Date().toISOString(),
+          updated_at: now,
           updated_by: owner.id,
-          created_at: new Date().toISOString(),
+          created_at: now,
         });
         settingsAdded++;
       }

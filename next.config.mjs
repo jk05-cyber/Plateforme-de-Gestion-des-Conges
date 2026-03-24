@@ -10,13 +10,12 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  onDemandEntries: {
-    maxInactiveAge: 0,
-    pagesBufferLength: 0,
-  },
+  // Prevent webpack from bundling native/WASM packages — load them from node_modules at runtime
+  serverExternalPackages: ['sql.js', 'better-sqlite3', 'bcryptjs'],
+  // Only apply no-cache to API routes; static assets use normal caching
   headers: async () => [
     {
-      source: '/:path*',
+      source: '/api/:path*',
       headers: [
         {
           key: 'Cache-Control',

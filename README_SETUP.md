@@ -73,3 +73,4 @@ pnpm dev
 ✓ Historique complet des actions
 ✓ Interface épurée et minimaliste
 ✓ Design responsive en Tailwind CSS
+

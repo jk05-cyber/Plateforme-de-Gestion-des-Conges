@@ -5,17 +5,14 @@ const bcrypt = require('bcryptjs');
 const dataDir = path.join(__dirname, '..', 'data');
 const dbPath = path.join(dataDir, 'db.json');
 
-// Créer le répertoire data s'il n'existe pas
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-// Hasher les mots de passe
 const passwordEmployee = bcrypt.hashSync('Employee123!', 10);
 const passwordAdmin = bcrypt.hashSync('Admin123!', 10);
 const passwordOwner = bcrypt.hashSync('Owner123!', 10);
 
-// Créer la base de données initiale
 const currentYear = new Date().getFullYear();
 const todayIso = new Date().toISOString();
 
@@ -28,7 +25,10 @@ const database = {
       full_name: 'Jean Employé',
       role: 'employee',
       department: 'Ventes',
-      created_at: new Date().toISOString()
+      status: 'active',
+      deactivated_at: null,
+      deactivated_by: null,
+      created_at: todayIso
     },
     {
       id: 2,
@@ -37,7 +37,10 @@ const database = {
       full_name: 'Marie Admin',
       role: 'hr_admin',
       department: 'RH',
-      created_at: new Date().toISOString()
+      status: 'active',
+      deactivated_at: null,
+      deactivated_by: null,
+      created_at: todayIso
     },
     {
       id: 3,
@@ -46,7 +49,10 @@ const database = {
       full_name: 'Pierre Owner',
       role: 'owner',
       department: 'Direction',
-      created_at: new Date().toISOString()
+      status: 'active',
+      deactivated_at: null,
+      deactivated_by: null,
+      created_at: todayIso
     },
     {
       id: 4,
@@ -55,6 +61,9 @@ const database = {
       full_name: 'Céline Assistante',
       role: 'employee',
       department: 'Marketing',
+      status: 'active',
+      deactivated_at: null,
+      deactivated_by: null,
       created_at: todayIso
     },
     {
@@ -64,6 +73,9 @@ const database = {
       full_name: 'Samir Technicien',
       role: 'employee',
       department: 'Support',
+      status: 'active',
+      deactivated_at: null,
+      deactivated_by: null,
       created_at: todayIso
     }
   ],
@@ -73,42 +85,57 @@ const database = {
       title: 'Séjour à Marrakech',
       description: 'Découvrez la ville rouge et ses souks authentiques',
       destination: 'Marrakech, Maroc',
-      start_date: `${new Date().getFullYear()}-06-15`,
-      end_date: `${new Date().getFullYear()}-06-22`,
+      start_date: `${currentYear}-06-15`,
+      end_date: `${currentYear}-06-22`,
+      duration: '7 jours / 6 nuits',
       price: 1500,
       max_participants: 20,
       current_participants: 5,
-      status: 'active',
+      application_deadline: `${currentYear}-06-01`,
+      hotel_name: 'Hotel Marrakech Palace',
+      conditions: 'Réservation non remboursable',
+      images: [],
+      status: 'Disponible',
       created_by: 2,
-      created_at: new Date().toISOString()
+      created_at: todayIso
     },
     {
       id: 2,
       title: 'Plage à Essaouira',
-      description: 'Relaxation au bord de l\'Océan Atlantique',
+      description: "Relaxation au bord de l'Océan Atlantique",
       destination: 'Essaouira, Maroc',
-      start_date: `${new Date().getFullYear()}-07-01`,
-      end_date: `${new Date().getFullYear()}-07-08`,
+      start_date: `${currentYear}-07-01`,
+      end_date: `${currentYear}-07-08`,
+      duration: '7 jours / 6 nuits',
       price: 1200,
       max_participants: 30,
       current_participants: 12,
-      status: 'active',
+      application_deadline: `${currentYear}-06-15`,
+      hotel_name: 'Hotel Atlas Essaouira',
+      conditions: 'Petit-déjeuner inclus',
+      images: [],
+      status: 'Disponible',
       created_by: 2,
-      created_at: new Date().toISOString()
+      created_at: todayIso
     },
     {
       id: 3,
       title: 'Trek dans le Sahara',
       description: 'Aventure inoubliable dans le désert du Sahara',
       destination: 'Merzouga, Maroc',
-      start_date: `${new Date().getFullYear()}-08-10`,
-      end_date: `${new Date().getFullYear()}-08-17`,
+      start_date: `${currentYear}-08-10`,
+      end_date: `${currentYear}-08-17`,
+      duration: '7 jours / 6 nuits',
       price: 1800,
       max_participants: 15,
       current_participants: 7,
-      status: 'active',
+      application_deadline: `${currentYear}-07-25`,
+      hotel_name: 'Auberge Sahara Dreams',
+      conditions: 'Guide professionnel inclus',
+      images: [],
+      status: 'Disponible',
       created_by: 2,
-      created_at: new Date().toISOString()
+      created_at: todayIso
     }
   ],
   requests: [
@@ -119,9 +146,15 @@ const database = {
       type: 'leave',
       start_date: `${currentYear}-04-10`,
       end_date: `${currentYear}-04-14`,
+      selected_start_date: null,
+      selected_end_date: null,
       reason: 'Retraite équipe',
       status: 'En cours / En attente RH',
-      created_at: new Date().toISOString()
+      approved_by: null,
+      approval_date: null,
+      approval_reason: null,
+      auto_rejection_reason: null,
+      created_at: todayIso
     },
     {
       id: 2,
@@ -130,12 +163,15 @@ const database = {
       type: 'offer',
       start_date: null,
       end_date: null,
+      selected_start_date: null,
+      selected_end_date: null,
       reason: 'Souhait de découvrir Marrakech',
       status: 'Acceptée',
       approved_by: 2,
-      approval_date: new Date().toISOString(),
+      approval_date: todayIso,
       approval_reason: 'Profil compatible',
-      created_at: new Date().toISOString()
+      auto_rejection_reason: null,
+      created_at: todayIso
     },
     {
       id: 3,
@@ -144,12 +180,15 @@ const database = {
       type: 'offer',
       start_date: null,
       end_date: null,
+      selected_start_date: null,
+      selected_end_date: null,
       reason: 'Besoin de repos',
       status: 'Refusée',
       approved_by: 2,
-      approval_date: new Date().toISOString(),
+      approval_date: todayIso,
       approval_reason: 'Quota dépassé',
-      created_at: new Date().toISOString()
+      auto_rejection_reason: null,
+      created_at: todayIso
     },
     {
       id: 4,
@@ -158,10 +197,15 @@ const database = {
       type: 'offer',
       start_date: null,
       end_date: null,
+      selected_start_date: null,
+      selected_end_date: null,
       reason: 'Partir en trekking',
       status: 'Refus automatique',
+      approved_by: null,
+      approval_date: null,
+      approval_reason: null,
       auto_rejection_reason: 'Vous avez déjà postulé à cette offre',
-      created_at: new Date().toISOString()
+      created_at: todayIso
     },
     {
       id: 5,
@@ -170,9 +214,15 @@ const database = {
       type: 'leave',
       start_date: `${currentYear}-05-20`,
       end_date: `${currentYear}-05-24`,
+      selected_start_date: null,
+      selected_end_date: null,
       reason: 'Formation externe',
       status: 'En cours / En attente RH',
-      created_at: new Date().toISOString()
+      approved_by: null,
+      approval_date: null,
+      approval_reason: null,
+      auto_rejection_reason: null,
+      created_at: todayIso
     }
   ],
   leave_balances: [
@@ -182,8 +232,12 @@ const database = {
       annual_leave: 30,
       used_leave: 5,
       remaining_leave: 25,
-      year: new Date().getFullYear(),
-      updated_at: new Date().toISOString()
+      year: currentYear,
+      days_worked: 0,
+      calculated_leave: 0,
+      manual_adjustment: 0,
+      adjustment_reason: null,
+      updated_at: todayIso
     },
     {
       id: 2,
@@ -191,8 +245,12 @@ const database = {
       annual_leave: 30,
       used_leave: 0,
       remaining_leave: 30,
-      year: new Date().getFullYear(),
-      updated_at: new Date().toISOString()
+      year: currentYear,
+      days_worked: 0,
+      calculated_leave: 0,
+      manual_adjustment: 0,
+      adjustment_reason: null,
+      updated_at: todayIso
     },
     {
       id: 3,
@@ -200,8 +258,12 @@ const database = {
       annual_leave: 30,
       used_leave: 0,
       remaining_leave: 30,
-      year: new Date().getFullYear(),
-      updated_at: new Date().toISOString()
+      year: currentYear,
+      days_worked: 0,
+      calculated_leave: 0,
+      manual_adjustment: 0,
+      adjustment_reason: null,
+      updated_at: todayIso
     },
     {
       id: 4,
@@ -210,6 +272,10 @@ const database = {
       used_leave: 8,
       remaining_leave: 22,
       year: currentYear,
+      days_worked: 0,
+      calculated_leave: 0,
+      manual_adjustment: 0,
+      adjustment_reason: null,
       updated_at: todayIso
     },
     {
@@ -219,17 +285,21 @@ const database = {
       used_leave: 3,
       remaining_leave: 27,
       year: currentYear,
+      days_worked: 0,
+      calculated_leave: 0,
+      manual_adjustment: 0,
+      adjustment_reason: null,
       updated_at: todayIso
     }
   ],
-  activity_logs: []
+  activity_logs: [],
+  system_settings: []
 };
 
-// Sauvegarder la base de données
 fs.writeFileSync(dbPath, JSON.stringify(database, null, 2), 'utf-8');
 
-console.log('✅ Base de données créée avec succès à', dbPath);
-console.log('\n📝 Utilisateurs de test:');
+console.log('Base de donnees creee avec succes a', dbPath);
+console.log('\nUtilisateurs de test:');
 console.log('  - Email: employee@example.com, Mot de passe: Employee123!');
 console.log('  - Email: admin@example.com, Mot de passe: Admin123!');
 console.log('  - Email: owner@example.com, Mot de passe: Owner123!');

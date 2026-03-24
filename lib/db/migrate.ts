@@ -216,7 +216,7 @@ export async function seedFromJson(): Promise<void> {
         user.full_name,
         user.role,
         user.department || null,
-        user.status,
+        user.status || 'active',
         user.deactivated_at || null,
         user.deactivated_by || null
       ]
@@ -224,6 +224,14 @@ export async function seedFromJson(): Promise<void> {
   }
   console.log(`[Migration] Seeded ${data.users.length} users`);
   
+  // Normalize offer status from legacy values
+  const normalizeOfferStatus = (s: string | undefined): string => {
+    if (!s) return 'Disponible';
+    if (s === 'active' || s === 'disponible') return 'Disponible';
+    if (s === 'Disponible' || s === 'Complet' || s === 'Expiré / indisponible') return s;
+    return 'Disponible';
+  };
+
   // Seed offers
   for (const offer of data.offers || []) {
     db.run(
@@ -239,12 +247,12 @@ export async function seedFromJson(): Promise<void> {
         offer.duration || null,
         offer.price,
         offer.max_participants,
-        offer.current_participants,
+        offer.current_participants || 0,
         offer.application_deadline || null,
         offer.hotel_name || null,
         offer.conditions || null,
         JSON.stringify(offer.images || []),
-        offer.status,
+        normalizeOfferStatus(offer.status),
         offer.created_by
       ]
     );
@@ -259,15 +267,15 @@ export async function seedFromJson(): Promise<void> {
       [
         request.id,
         request.user_id,
-        request.offer_id || null,
-        request.type,
+        request.offer_id ?? null,
+        request.type || 'leave',
         request.start_date || null,
         request.end_date || null,
         request.selected_start_date || null,
         request.selected_end_date || null,
         request.reason || null,
-        request.status,
-        request.approved_by || null,
+        request.status || 'En cours / En attente RH',
+        request.approved_by ?? null,
         request.approval_date || null,
         request.approval_reason || null,
         request.auto_rejection_reason || null

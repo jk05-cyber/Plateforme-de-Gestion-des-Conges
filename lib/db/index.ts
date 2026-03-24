@@ -4,8 +4,8 @@ import path from 'path';
 import fs from 'fs';
 import * as schema from './schema';
 
-// SQL.js WASM file location - needs to be served statically or loaded from CDN
-// For Vercel serverless, we'll use the CDN approach
+// SQL.js WASM file location
+// Priority: public/ (copied at build time) > node_modules > CDN fallback
 const SQL_WASM_CDN = 'https://sql.js.org/dist/sql-wasm.wasm';
 
 // Database path configuration
@@ -39,18 +39,20 @@ async function initializeDatabase(): Promise<void> {
   
   // Initialize SQL.js
   const SQL = await initSqlJs({
-    // For Vercel, load WASM from CDN
-    // For local development, try local file first
     locateFile: (file: string) => {
-      if (process.env.VERCEL) {
-        return `${SQL_WASM_CDN}`;
+      // 1. Try public/ directory first (copied there at build time via copy-wasm script)
+      const publicPath = path.join(process.cwd(), 'public', file);
+      if (fs.existsSync(publicPath)) {
+        return publicPath;
       }
-      // Local development - try to find WASM file
-      const localPath = path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', file);
-      if (fs.existsSync(localPath)) {
-        return localPath;
+      // 2. Try node_modules/sql.js/dist (works when sql.js is externalized from webpack)
+      const nodeModulesPath = path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', file);
+      if (fs.existsSync(nodeModulesPath)) {
+        return nodeModulesPath;
       }
-      return `${SQL_WASM_CDN}`;
+      // 3. CDN fallback (Vercel or any env where node_modules is unavailable)
+      console.warn(`[SQL.js] WASM not found locally, falling back to CDN for: ${file}`);
+      return SQL_WASM_CDN;
     },
   });
 
